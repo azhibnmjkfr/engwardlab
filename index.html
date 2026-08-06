@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes" />
+    <title>Engward Lab - English Learning</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+    <!-- CSS -->
+    <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+
+    <!-- ============================================================ -->
+    <!-- PARALLAX BACKGROUND -->
+    <!-- ============================================================ -->
+    <div class="parallax-bg">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+        <div class="orb orb-4"></div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- HEADER -->
+    <!-- ============================================================ -->
+    <header class="header" id="mainHeader">
+        <div class="header-inner">
+            <div class="header-left" id="homeLink">
+                <div class="logo-icon">EL</div>
+                <div>
+                    <div class="logo-text">Engward <span>Lab</span></div>
+                    <div class="header-sub">Learn • Explore • Practice</div>
+                </div>
+            </div>
+            <div class="header-right">
+                <span>Created by</span>
+                <strong>Ahmad Zaman Huri</strong>
+            </div>
+        </div>
+    </header>
+
+    <!-- ============================================================ -->
+    <!-- MAIN CONTAINER -->
+    <!-- ============================================================ -->
+    <main class="container" id="app">
+
+        <!-- ===== PAGE: HOME ===== -->
+        <section id="pageHome" class="page active">
+            <div class="hero">
+                <h1 class="hero-title">Welcome to <span>Engward Lab</span></h1>
+                <p class="hero-desc">Choose your grade and start exploring English grammar with interactive boards and quizzes.</p>
+            </div>
+            <div class="grade-grid" id="gradeGrid">
+                <!-- Akan di-generate oleh JavaScript -->
+            </div>
+        </section>
+
+        <!-- ===== PAGE: CHAPTERS ===== -->
+        <section id="pageChapters" class="page">
+            <div class="page-header">
+                <div>
+                    <h2 class="page-title" id="chaptersTitle">Grade</h2>
+                    <p class="page-sub" id="chaptersSub">Select a chapter to start learning.</p>
+                </div>
+                <button class="btn btn-back" id="backHomeBtn">← Back to Home</button>
+            </div>
+            <div class="chapter-list" id="chapterList">
+                <!-- Akan di-generate oleh JavaScript -->
+            </div>
+        </section>
+
+        <!-- ===== PAGE: BOARD ===== -->
+        <section id="pageBoard" class="page">
+            <div class="page-header">
+                <div>
+                    <h2 class="page-title" id="boardTitle">Chapter Title</h2>
+                    <p class="page-sub" id="boardSub">Slide through the material to learn.</p>
+                </div>
+                <button class="btn btn-back" id="backChaptersBtn">← Back to Chapters</button>
+            </div>
+
+            <div class="board-container">
+                <div class="board-slides" id="boardSlides">
+                    <!-- Akan di-generate oleh JavaScript -->
+                </div>
+                <div class="board-nav">
+                    <button class="btn btn-nav" id="boardPrev">‹</button>
+                    <div class="board-dots" id="boardDots"></div>
+                    <button class="btn btn-nav" id="boardNext">›</button>
+                </div>
+                <div class="board-cta">
+                    <button class="btn btn-primary" id="boardStartQuiz">Take the Quiz</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== PAGE: REGISTRATION ===== -->
+        <section id="pageRegister" class="page">
+            <div class="page-header">
+                <div>
+                    <h2 class="page-title">Before You Begin</h2>
+                    <p class="page-sub">Enter your details to start the quiz.</p>
+                </div>
+                <button class="btn btn-back" id="backBoardBtn">← Back to Board</button>
+            </div>
+            <div class="register-box">
+                <div class="register-form">
+                    <div class="form-group">
+                        <label for="regName">Full Name</label>
+                        <input type="text" id="regName" placeholder="e.g. Ahmad Zaman Huri" />
+                    </div>
+                    <div class="form-group">
+                        <label for="regClass">Class</label>
+                        <input type="text" id="regClass" placeholder="e.g. 8A" />
+                    </div>
+                    <button class="btn btn-primary btn-block" id="regStartQuiz">Start Quiz</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== PAGE: QUIZ ===== -->
+        <section id="pageQuiz" class="page">
+            <div class="page-header">
+                <div>
+                    <h2 class="page-title" id="quizTitle">Quiz</h2>
+                    <p class="page-sub" id="quizSub">Answer the questions carefully.</p>
+                </div>
+                <button class="btn btn-danger" id="exitQuizBtn">✕ Exit Quiz</button>
+            </div>
+            <div class="quiz-box" id="quizBox">
+                <!-- Akan di-generate oleh JavaScript -->
+            </div>
+        </section>
+
+        <!-- ===== PAGE: RESULT ===== -->
+        <section id="pageResult" class="page">
+            <div class="page-header">
+                <div>
+                    <h2 class="page-title">Quiz Complete</h2>
+                    <p class="page-sub" id="resultSub">Review your answers below.</p>
+                </div>
+                <button class="btn btn-back" id="resultHomeBtn">← Back to Home</button>
+            </div>
+            <div class="result-box" id="resultBox">
+                <!-- Akan di-generate oleh JavaScript -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ============================================================ -->
+    <!-- FOOTER -->
+    <!-- ============================================================ -->
+    <footer class="footer">
+        <p>&copy; 2026 <strong>Engward Lab</strong> — Created by <strong>Ahmad Zaman Huri</strong></p>
+    </footer>
+
+    <!-- ============================================================ -->
+    <!-- MODAL KONFIRMASI -->
+    <!-- ============================================================ -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal-box">
+            <h3 class="modal-title" id="modalTitle">Are you sure?</h3>
+            <p class="modal-desc" id="modalDesc">Your progress will be lost if you leave.</p>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" id="modalCancel">Cancel</button>
+                <button class="btn btn-danger" id="modalConfirm">Yes, Leave</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SCRIPTS -->
+    <!-- ============================================================ -->
+    <script src="data/boards.js"></script>
+    <script src="data/quizzes.js"></script>
+    <script src="assets/js/main.js"></script>
+
+</body>
+</html>
