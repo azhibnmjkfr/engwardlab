@@ -95,6 +95,7 @@ body {
     -webkit-backdrop-filter: blur(14px);
     border-bottom: 2px solid #e8a838;
     box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
+    transition: background 0.3s ease, backdrop-filter 0.3s ease, border-bottom 0.3s ease;
 }
 
 .header-inner {
@@ -164,6 +165,46 @@ body {
 .header-right strong {
     color: #e8a838;
     font-weight: 600;
+}
+
+/* ============================================================
+   HEADER GLASS TRANSPARAN — KHUSUS MOBILE
+   ============================================================ */
+@media (max-width: 768px) {
+    .header {
+        background: rgba(10, 20, 40, 0.15) !important;
+        backdrop-filter: blur(12px) !important;
+        -webkit-backdrop-filter: blur(12px) !important;
+        border-bottom: 1px solid rgba(232, 168, 56, 0.2) !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15) !important;
+    }
+
+    /* Perbaiki kontras teks di header mobile agar tetap terbaca */
+    .header .logo-text {
+        color: #ffffff !important;
+        text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    .header .header-sub {
+        color: rgba(255, 255, 255, 0.7) !important;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    .header .header-right {
+        color: rgba(255, 255, 255, 0.6) !important;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    .header .header-right strong {
+        color: #e8a838 !important;
+    }
+
+    .header .logo-icon {
+        background: rgba(232, 168, 56, 0.25) !important;
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        border: 1px solid rgba(232, 168, 56, 0.2);
+    }
 }
 
 /* ----- CONTAINER ----- */
@@ -608,6 +649,7 @@ body {
     margin: 0 auto;
     background: rgba(26, 42, 68, 0.85);
     backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     border-radius: 16px;
     padding: 28px 26px;
     border: 1px solid rgba(255, 255, 255, 0.06);
@@ -651,6 +693,7 @@ body {
 .quiz-box {
     background: rgba(26, 42, 68, 0.85);
     backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     border-radius: 16px;
     padding: 24px 24px 20px;
     border: 1px solid rgba(255, 255, 255, 0.06);
@@ -749,6 +792,7 @@ body {
 .result-box {
     background: rgba(26, 42, 68, 0.85);
     backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     border-radius: 16px;
     padding: 24px 24px 20px;
     border: 1px solid rgba(255, 255, 255, 0.06);
@@ -936,7 +980,7 @@ body {
 }
 
 /* ============================================================
-   PRINT STYLES — SERTIFIKAT 1 HALAMAN
+   PRINT STYLES — HANYA SERTIFIKAT
    ============================================================ */
 @page {
     size: A4;
@@ -944,7 +988,20 @@ body {
 }
 
 @media print {
-    /* Sembunyikan SEMUA elemen yang tidak perlu */
+    /* Reset total */
+    body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        min-height: 100vh !important;
+        height: 100% !important;
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+        font-family: 'Inter', sans-serif !important;
+    }
+
+    /* SEMBUNYIKAN SEMUA ELEMEN GLOBAL */
     .header,
     .footer,
     .parallax-bg,
@@ -966,27 +1023,34 @@ body {
         display: none !important;
     }
 
-    /* Halaman result: bersih, full */
-    #pageResult {
-        display: block !important;
-        width: 100% !important;
-        padding: 0 !important;
-        margin: 0 !important;
-        background: #ffffff !important;
-        animation: none !important;
-        min-height: 100vh !important;
-    }
-
-    /* Container: reset */
+    /* Container & Page Result */
     .container {
         padding: 0 !important;
         margin: 0 !important;
         max-width: 100% !important;
+        width: 100% !important;
+        height: 100% !important;
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
         background: #ffffff !important;
-        min-height: 100vh !important;
     }
 
-    /* Result box: hanya sebagai wadah */
+    .page {
+        display: none !important;
+    }
+    #pageResult {
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+        width: 100% !important;
+        min-height: 100vh !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+    }
+
+    /* Result Box — bersihkan semua */
     .result-box {
         background: transparent !important;
         border: none !important;
@@ -996,20 +1060,21 @@ body {
         backdrop-filter: none !important;
         -webkit-backdrop-filter: none !important;
         display: flex !important;
-        align-items: center !important;
         justify-content: center !important;
+        align-items: center !important;
         width: 100% !important;
         min-height: 100vh !important;
+        height: 100% !important;
         background: #ffffff !important;
     }
 
-    /* Sembunyikan SEMUA di dalam result-box kecuali sertifikat */
-    .result-box > *:not(.certificate-preview) {
+    /* SEMBUNYIKAN SEMUA ANAK result-box */
+    .result-box > * {
         display: none !important;
     }
 
-    /* TAMPILKAN SERTIFIKAT */
-    .certificate-preview {
+    /* TAMPILKAN HANYA SERTIFIKAT */
+    .result-box > .certificate-preview {
         display: block !important;
         visibility: visible !important;
         opacity: 1 !important;
@@ -1027,7 +1092,7 @@ body {
         position: relative !important;
     }
 
-    .certificate-preview .cert-inner {
+    .result-box > .certificate-preview .cert-inner {
         padding: 28px 32px !important;
         max-width: 700px !important;
         width: 100% !important;
@@ -1035,7 +1100,7 @@ body {
     }
 
     /* Pastikan semua konten sertifikat terlihat */
-    .certificate-preview * {
+    .result-box > .certificate-preview * {
         page-break-inside: avoid !important;
         page-break-after: avoid !important;
         display: block !important;
@@ -1044,37 +1109,20 @@ body {
     }
 
     /* Pastikan background warna dari inline style sertifikat tetap tampil */
-    .certificate-preview,
-    .certificate-preview .cert-inner,
-    .certificate-preview .cert-score,
-    .certificate-preview .cert-header,
-    .certificate-preview .cert-body,
-    .certificate-preview .cert-footer,
-    .certificate-preview * {
+    .result-box > .certificate-preview,
+    .result-box > .certificate-preview .cert-inner,
+    .result-box > .certificate-preview .cert-score,
+    .result-box > .certificate-preview .cert-header,
+    .result-box > .certificate-preview .cert-body,
+    .result-box > .certificate-preview .cert-footer,
+    .result-box > .certificate-preview * {
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
         color-adjust: exact !important;
     }
 
-    /* Sembunyikan text preview di bawah sertifikat */
+    /* Sembunyikan text preview di bawah sertifikat (jika ada) */
     .certificate-preview + div {
         display: none !important;
-    }
-
-    /* Body background putih */
-    body {
-        background: #ffffff !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        min-height: 100vh !important;
-    }
-
-    /* Pastikan semua background putih */
-    .page,
-    #pageResult,
-    .container,
-    .result-box {
-        background-color: #ffffff !important;
-        background: #ffffff !important;
     }
 }
