@@ -1,5 +1,5 @@
 // ============================================================
-// ENGWARD LAB — MAIN JS (FINAL REVISI DENGAN PERBAIKAN)
+// ENGWARD LAB — MAIN JS (FINAL - CLEAN VERSION WITH TIMER)
 // ============================================================
 
 // ============================================================
@@ -11,23 +11,21 @@ let state = {
     currentSlide: 0,
     playerName: '',
     playerClass: '',
-    quizIndex: 0,
     score: 0,
     totalQuestions: 0,
     answers: [],
     isAnswered: false,
     quizData: null,
     boardData: null,
-    isSkipped: false,
     questionQueue: [],
-    originalQuestions: [],
     currentQuestionIndex: 0,
     isResultShown: false,
-    quizCompleted: false,
     isProcessing: false,
-    skippedCount: 0,
-    // Tambahan untuk tracking soal yang di-skip
-    skippedQuestions: []
+    // Timer
+    timer: 180, // 3 menit dalam detik
+    timerInterval: null,
+    timerRunning: false,
+    timeoutCount: 0
 };
 
 // ============================================================
@@ -442,7 +440,7 @@ function showRegister() {
 }
 
 // ============================================================
-// QUIZ
+// QUIZ WITH TIMER
 // ============================================================
 function startQuiz() {
     const data = getQuizData(state.currentGrade, state.currentChapter);
@@ -456,61 +454,46 @@ function startQuiz() {
         return;
     }
 
+    // Reset state
     state.quizData = data;
     state.totalQuestions = data.questions.length;
     state.score = 0;
     state.answers = [];
     state.isAnswered = false;
-    state.quizCompleted = false;
     state.isResultShown = false;
-    state.quizIndex = 0;
     state.isProcessing = false;
-    state.skippedCount = 0;
-    state.skippedQuestions = [];
+    state.timeoutCount = 0;
+    state.timer = 180; // 3 menit
+    state.timerRunning = true;
+
+    // Hentikan timer lama jika ada
+    if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+    }
 
     // Acak soal
-    state.originalQuestions = shuffleArray([...data.questions]);
-    state.questionQueue = state.originalQuestions.map((q, idx) => ({
+    const shuffledQuestions = shuffleArray([...data.questions]);
+    state.questionQueue = shuffledQuestions.map((q, idx) => ({
         ...q,
         originalIndex: idx,
         shuffledOptions: shuffleArray([...q.options]),
-        answered: false,
-        skipped: false
+        answered: false
     }));
 
     quizTitle.textContent = data.title;
     quizSub.textContent = data.subtitle;
     showPage(pageQuiz);
 
-    renderQuestion();
+    renderQuestionWithTimer();
 }
 
-function renderQuestion() {
+function renderQuestionWithTimer() {
     // Cari soal pertama yang belum dijawab
     const pendingIndex = state.questionQueue.findIndex(q => !q.answered);
     
     if (pendingIndex === -1) {
-        // Cek apakah ada soal yang di-skip
-        const skippedQuestions = state.answers
-            .filter(a => a.skipped)
-            .map(a => a.question);
-        
-        if (skippedQuestions.length > 0) {
-            // Reset skipped questions untuk dikerjakan ulang
-            skippedQuestions.forEach(q => {
-                q.answered = false;
-                q.skipped = false;
-                q.shuffledOptions = shuffleArray([...q.options]);
-            });
-            
-            // Taruh di awal queue
-            const nonSkipped = state.questionQueue.filter(q => !skippedQuestions.includes(q));
-            state.questionQueue = [...skippedQuestions, ...nonSkipped];
-            
-            renderQuestion();
-            return;
-        }
-        
+        stopTimer();
         showResult();
         return;
     }
@@ -526,9 +509,14 @@ function renderQuestion() {
     // Cari index jawaban benar pada pilihan yang sudah diacak
     const correctIndex = q.shuffledOptions.indexOf(q.options[q.correct]);
 
-    // Tampilkan indikator jika soal ini sebelumnya di-skip
-    const skipIndicator = q.skipped ? 
-        `<span style="color:#ff6b7a;font-size:12px;background:rgba(220,53,69,0.15);padding:2px 12px;border-radius:4px;margin-left:10px;">⏭️ Dilewati</span>` : '';
+    // Format timer
+    const minutes = Math.floor(state.timer / 60);
+    const seconds = state.timer % 60;
+    const timerDisplay = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    
+    // Warna timer berubah jika < 60 detik
+    const timerColor = state.timer <= 60 ? '#ff6b7a' : '#e8edf5';
+    const timerBlink = state.timer <= 30 ? 'animation: blink 1s infinite;' : '';
 
     let optionsHTML = q.shuffledOptions.map((opt, idx) => `
         <button class="option-btn" data-idx="${idx}" data-correct="${idx === correctIndex}" role="radio" aria-checked="false">
@@ -539,19 +527,18 @@ function renderQuestion() {
     quizBox.innerHTML = `
         <div class="quiz-progress">
             <span class="q-counter">Question ${answeredCount + 1} of ${total}</span>
+            <span class="timer-display" style="font-weight:700;color:${timerColor};${timerBlink}">⏱️ ${timerDisplay}</span>
         </div>
         <div class="progress-bar">
             <div class="fill" style="width:${progress}%;"></div>
         </div>
         <div class="question-text">
             ${q.q}
-            ${skipIndicator}
         </div>
         <div class="options-grid" id="optionsGrid">
             ${optionsHTML}
         </div>
         <div class="quiz-footer">
-            <button class="btn btn-secondary" id="skipBtn">Skip</button>
             <button class="btn btn-primary" id="nextBtn" style="display:none;">Next →</button>
         </div>
     `;
@@ -559,81 +546,41 @@ function renderQuestion() {
     // Event untuk option buttons
     document.querySelectorAll('.option-btn').forEach(btn => {
         btn.addEventListener('click', function() {
-            if (state.isAnswered || state.isProcessing) return;
+            if (state.isAnswered || state.isProcessing || !state.timerRunning) return;
             const selectedIdx = parseInt(this.dataset.idx);
             const isCorrect = this.dataset.correct === 'true';
-            handleAnswer(selectedIdx, isCorrect, q);
+            handleAnswerWithTimer(selectedIdx, isCorrect, q);
         });
         
         btn.addEventListener('keydown', function(e) {
             if (e.key === ' ' || e.key === 'Enter') {
                 e.preventDefault();
-                if (!state.isAnswered && !state.isProcessing) {
+                if (!state.isAnswered && !state.isProcessing && state.timerRunning) {
                     const selectedIdx = parseInt(this.dataset.idx);
                     const isCorrect = this.dataset.correct === 'true';
-                    handleAnswer(selectedIdx, isCorrect, q);
+                    handleAnswerWithTimer(selectedIdx, isCorrect, q);
                 }
             }
         });
     });
 
-    // Event untuk Skip - PERBAIKAN UTAMA
-    document.getElementById('skipBtn').addEventListener('click', function() {
-        if (state.isAnswered || state.isProcessing) return;
-        
-        // Tandai sebagai skipped
-        q.answered = true;
-        q.skipped = true;
-        state.skippedCount++;
-        
-        state.answers.push({
-            question: q,
-            selected: -1,
-            correct: q.correct,
-            isCorrect: false,
-            skipped: true
-        });
-        
-        // ⭐ JANGAN tambahkan soal baru ke queue
-        // Cari soal yang belum dijawab
-        const hasUnanswered = state.questionQueue.some(q => !q.answered);
-        
-        if (!hasUnanswered) {
-            // Semua soal sudah dijawab, cek skipped
-            const skippedQuestions = state.answers
-                .filter(a => a.skipped)
-                .map(a => a.question);
-            
-            if (skippedQuestions.length > 0) {
-                // Reset skipped questions
-                skippedQuestions.forEach(sq => {
-                    sq.answered = false;
-                    sq.skipped = false;
-                    sq.shuffledOptions = shuffleArray([...sq.options]);
-                });
-                
-                // Taruh di awal queue
-                const nonSkipped = state.questionQueue.filter(q => !skippedQuestions.includes(q));
-                state.questionQueue = [...skippedQuestions, ...nonSkipped];
-            }
-        }
-        
-        renderQuestion();
-    });
-
     // Event untuk Next
     document.getElementById('nextBtn').addEventListener('click', function() {
-        renderQuestion();
+        renderQuestionWithTimer();
     });
+
+    // Mulai timer jika belum berjalan
+    if (!state.timerInterval && state.timerRunning) {
+        startTimer();
+    }
 }
 
-function handleAnswer(selectedIdx, isCorrect, q) {
-    if (state.isAnswered || state.isProcessing) return;
+function handleAnswerWithTimer(selectedIdx, isCorrect, q) {
+    if (state.isAnswered || state.isProcessing || !state.timerRunning) return;
     state.isProcessing = true;
     state.isAnswered = true;
 
     q.answered = true;
-    q.skipped = false;
 
     if (isCorrect) {
         state.score++;
@@ -643,8 +590,7 @@ function handleAnswer(selectedIdx, isCorrect, q) {
         question: q,
         selected: selectedIdx,
         correct: q.correct,
-        isCorrect: isCorrect,
-        skipped: false
+        isCorrect: isCorrect
     });
 
     // Tampilkan tanda jawaban dipilih
@@ -658,38 +604,86 @@ function handleAnswer(selectedIdx, isCorrect, q) {
         }
     });
 
-    // Sembunyikan skip, tampilkan next
-    const skipBtn = document.getElementById('skipBtn');
-    if (skipBtn) skipBtn.style.display = 'none';
-    
+    // Tampilkan next
     const nextBtn = document.getElementById('nextBtn');
     nextBtn.style.display = 'inline-flex';
     
-    // Cek apakah ada soal yang belum dijawab
-    const hasUnanswered = state.questionQueue.some(q => !q.answered);
-    
-    if (!hasUnanswered) {
-        // Cek apakah ada soal yang di-skip
-        const hasSkipped = state.answers.some(a => a.skipped);
-        if (hasSkipped) {
-            nextBtn.textContent = 'Kerjakan Soal yang Dilewati';
-        } else {
-            nextBtn.textContent = 'Lihat Hasil';
-        }
+    const total = state.questionQueue.length;
+    const answeredCount = state.questionQueue.filter(q => q.answered).length;
+    if (answeredCount >= total) {
+        nextBtn.textContent = 'Lihat Hasil';
         nextBtn.onclick = () => {
-            renderQuestion();
+            stopTimer();
+            showResult();
         };
     } else {
         nextBtn.textContent = 'Next →';
         nextBtn.onclick = () => {
             state.isProcessing = false;
-            renderQuestion();
+            renderQuestionWithTimer();
         };
     }
     
     setTimeout(() => {
         state.isProcessing = false;
     }, 400);
+}
+
+// ============================================================
+// TIMER FUNCTIONS
+// ============================================================
+function startTimer() {
+    if (state.timerInterval) return;
+    
+    state.timerInterval = setInterval(() => {
+        state.timer--;
+        
+        // Update timer display
+        const timerEl = document.querySelector('.timer-display');
+        if (timerEl) {
+            const minutes = Math.floor(state.timer / 60);
+            const seconds = state.timer % 60;
+            timerEl.textContent = `⏱️ ${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            
+            if (state.timer <= 60) {
+                timerEl.style.color = '#ff6b7a';
+            }
+            if (state.timer <= 30) {
+                timerEl.style.animation = 'blink 1s infinite';
+            }
+        }
+        
+        // Timer habis
+        if (state.timer <= 0) {
+            stopTimer();
+            state.timerRunning = false;
+            
+            // Tandai semua soal yang belum dijawab sebagai timeout
+            state.questionQueue.forEach(q => {
+                if (!q.answered) {
+                    q.answered = true;
+                    state.timeoutCount++;
+                    state.answers.push({
+                        question: q,
+                        selected: -1,
+                        correct: q.correct,
+                        isCorrect: false,
+                        timeout: true
+                    });
+                }
+            });
+            
+            // Tampilkan hasil
+            showResult();
+        }
+    }, 1000);
+}
+
+function stopTimer() {
+    if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+    }
 }
 
 // ============================================================
@@ -701,6 +695,8 @@ exitQuizBtn.addEventListener('click', function() {
         'Progress kamu akan hilang jika keluar sekarang. Kamu bisa kembali ke materi atau ke halaman utama.',
         'Ya, Keluar',
         function() {
+            stopTimer();
+            state.timerRunning = false;
             showChapters(state.currentGrade);
         }
     );
@@ -712,10 +708,12 @@ exitQuizBtn.addEventListener('click', function() {
 function showResult() {
     if (state.isResultShown) return;
     state.isResultShown = true;
+    stopTimer();
 
     const total = state.totalQuestions;
     const pct = total > 0 ? Math.round((state.score / total) * 100) : 0;
 
+    // Predikat
     let predicate = '';
     let certTitle = '';
     let starSymbol = '';
@@ -745,30 +743,49 @@ function showResult() {
         message = 'Perlu belajar ulang. Klik "Kembali ke Materi" untuk membaca lagi.';
     }
 
-    const skippedTotal = state.answers.filter(a => a.skipped).length;
-    const statMessage = skippedTotal > 0 ? ` (${skippedTotal} soal dilewati)` : '';
+    // Statistik
+    const timeoutCount = state.answers.filter(a => a.timeout).length;
+    let statMessage = '';
+    if (timeoutCount > 0) {
+        statMessage = ` ⏰ ${timeoutCount} soal tidak terjawab (waktu habis)`;
+    }
     resultSub.textContent = `Nilai: ${state.score}/${total} (${pct}%)${statMessage}`;
 
+    // Review answers
     let reviewHTML = '';
     state.answers.forEach((ans, idx) => {
         const isCorrect = ans.isCorrect;
-        const selectedText = ans.selected >= 0 ? ans.question.shuffledOptions[ans.selected] : '(Skipped)';
+        const selectedText = ans.selected >= 0 ? ans.question.shuffledOptions[ans.selected] : '(Tidak dijawab)';
         const correctText = ans.question.options[ans.correct];
-        const statusText = isCorrect ? '✅ Benar' : ans.skipped ? '⏭️ Skipped' : '❌ Salah';
+        let statusText = '';
+        let statusColor = '';
+        
+        if (ans.timeout) {
+            statusText = '⏰ Timeout';
+            statusColor = '#ff6b7a';
+        } else if (isCorrect) {
+            statusText = '✅ Benar';
+            statusColor = '#2ecc71';
+        } else {
+            statusText = '❌ Salah';
+            statusColor = '#ff6b7a';
+        }
+        
         reviewHTML += `
             <div class="review-item">
                 <div class="q">${idx+1}. ${ans.question.q}</div>
                 <div class="ans">
                     Jawaban: <span class="${isCorrect ? 'right' : 'wrong'}">${selectedText}</span>
-                    ${!isCorrect && !ans.skipped ? `→ Benar: <span class="right">${correctText}</span>` : ''}
-                    ${ans.skipped ? '→ Soal dilewati' : ''}
-                    <span style="color:#8899bb;font-size:12px;margin-left:8px;">${statusText}</span>
+                    ${!isCorrect && !ans.timeout ? `→ Benar: <span class="right">${correctText}</span>` : ''}
+                    ${ans.timeout ? '→ Waktu habis' : ''}
+                    <span style="color:${statusColor};font-size:12px;margin-left:8px;">${statusText}</span>
                 </div>
                 <div class="ex">${ans.question.explanation || ''}</div>
             </div>
         `;
     });
 
+    // Certificate
     const date = new Date().toLocaleDateString('id-ID', {
         day: 'numeric',
         month: 'long',
@@ -870,7 +887,7 @@ function showResult() {
     resultBox.innerHTML = `
         <div class="result-summary">
             <div class="score-big">${state.score} / ${total}</div>
-            <div class="score-label">${pct}% correct${skippedTotal > 0 ? ` (${skippedTotal} skipped)` : ''}</div>
+            <div class="score-label">${pct}% correct${timeoutCount > 0 ? ` (${timeoutCount} timeout)` : ''}</div>
             <div class="message">${message}</div>
         </div>
         ${certHTML}
