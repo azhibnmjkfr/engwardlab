@@ -24,8 +24,10 @@ let state = {
     currentQuestionIndex: 0,
     isResultShown: false,
     quizCompleted: false,
-    isProcessing: false, // Untuk prevent double click
-    skippedCount: 0
+    isProcessing: false,
+    skippedCount: 0,
+    // Tambahan untuk tracking soal yang di-skip
+    skippedQuestions: []
 };
 
 // ============================================================
@@ -264,10 +266,8 @@ function showChapters(grade) {
     chaptersSub.textContent = 'Select a chapter to start learning.';
     showPage(pageChapters);
 
-    // Show loading
     showLoading(chapterList);
 
-    // Simulate loading (or just render)
     setTimeout(() => {
         chapterList.innerHTML = '';
         
@@ -466,6 +466,7 @@ function startQuiz() {
     state.quizIndex = 0;
     state.isProcessing = false;
     state.skippedCount = 0;
+    state.skippedQuestions = [];
 
     // Acak soal
     state.originalQuestions = shuffleArray([...data.questions]);
@@ -489,6 +490,27 @@ function renderQuestion() {
     const pendingIndex = state.questionQueue.findIndex(q => !q.answered);
     
     if (pendingIndex === -1) {
+        // Cek apakah ada soal yang di-skip
+        const skippedQuestions = state.answers
+            .filter(a => a.skipped)
+            .map(a => a.question);
+        
+        if (skippedQuestions.length > 0) {
+            // Reset skipped questions untuk dikerjakan ulang
+            skippedQuestions.forEach(q => {
+                q.answered = false;
+                q.skipped = false;
+                q.shuffledOptions = shuffleArray([...q.options]);
+            });
+            
+            // Taruh di awal queue
+            const nonSkipped = state.questionQueue.filter(q => !skippedQuestions.includes(q));
+            state.questionQueue = [...skippedQuestions, ...nonSkipped];
+            
+            renderQuestion();
+            return;
+        }
+        
         showResult();
         return;
     }
@@ -543,7 +565,6 @@ function renderQuestion() {
             handleAnswer(selectedIdx, isCorrect, q);
         });
         
-        // Keyboard accessibility
         btn.addEventListener('keydown', function(e) {
             if (e.key === ' ' || e.key === 'Enter') {
                 e.preventDefault();
@@ -556,11 +577,11 @@ function renderQuestion() {
         });
     });
 
-    // Event untuk Skip
+    // Event untuk Skip - PERBAIKAN UTAMA
     document.getElementById('skipBtn').addEventListener('click', function() {
         if (state.isAnswered || state.isProcessing) return;
         
-        // Tandai sebagai skipped dan jawab otomatis salah
+        // Tandai sebagai skipped
         q.answered = true;
         q.skipped = true;
         state.skippedCount++;
@@ -573,19 +594,34 @@ function renderQuestion() {
             skipped: true
         });
         
-        // Taruh di akhir queue untuk dikerjakan ulang
-        const newQ = { 
-            ...q, 
-            answered: false, 
-            skipped: true,
-            shuffledOptions: shuffleArray([...q.options])
-        };
-        state.questionQueue.push(newQ);
+        // ⭐ JANGAN tambahkan soal baru ke queue
+        // Cari soal yang belum dijawab
+        const hasUnanswered = state.questionQueue.some(q => !q.answered);
+        
+        if (!hasUnanswered) {
+            // Semua soal sudah dijawab, cek skipped
+            const skippedQuestions = state.answers
+                .filter(a => a.skipped)
+                .map(a => a.question);
+            
+            if (skippedQuestions.length > 0) {
+                // Reset skipped questions
+                skippedQuestions.forEach(sq => {
+                    sq.answered = false;
+                    sq.skipped = false;
+                    sq.shuffledOptions = shuffleArray([...sq.options]);
+                });
+                
+                // Taruh di awal queue
+                const nonSkipped = state.questionQueue.filter(q => !skippedQuestions.includes(q));
+                state.questionQueue = [...skippedQuestions, ...nonSkipped];
+            }
+        }
         
         renderQuestion();
     });
 
-    // Event untuk Next (muncul setelah jawab)
+    // Event untuk Next
     document.getElementById('nextBtn').addEventListener('click', function() {
         renderQuestion();
     });
@@ -611,7 +647,7 @@ function handleAnswer(selectedIdx, isCorrect, q) {
         skipped: false
     });
 
-    // Tampilkan tanda jawaban dipilih (warna kuning)
+    // Tampilkan tanda jawaban dipilih
     const btns = document.querySelectorAll('.option-btn');
     btns.forEach((btn, idx) => {
         btn.classList.add('disabled');
@@ -629,12 +665,19 @@ function handleAnswer(selectedIdx, isCorrect, q) {
     const nextBtn = document.getElementById('nextBtn');
     nextBtn.style.display = 'inline-flex';
     
-    const total = state.questionQueue.length;
-    const answeredCount = state.questionQueue.filter(q => q.answered).length;
-    if (answeredCount >= total) {
-        nextBtn.textContent = 'Lihat Hasil';
+    // Cek apakah ada soal yang belum dijawab
+    const hasUnanswered = state.questionQueue.some(q => !q.answered);
+    
+    if (!hasUnanswered) {
+        // Cek apakah ada soal yang di-skip
+        const hasSkipped = state.answers.some(a => a.skipped);
+        if (hasSkipped) {
+            nextBtn.textContent = 'Kerjakan Soal yang Dilewati';
+        } else {
+            nextBtn.textContent = 'Lihat Hasil';
+        }
         nextBtn.onclick = () => {
-            showResult();
+            renderQuestion();
         };
     } else {
         nextBtn.textContent = 'Next →';
@@ -644,7 +687,6 @@ function handleAnswer(selectedIdx, isCorrect, q) {
         };
     }
     
-    // Unlock after animation
     setTimeout(() => {
         state.isProcessing = false;
     }, 400);
@@ -674,9 +716,6 @@ function showResult() {
     const total = state.totalQuestions;
     const pct = total > 0 ? Math.round((state.score / total) * 100) : 0;
 
-    // ============================================================
-    // PREDIKAT & TIPE SERTIFIKAT (3 OPSI)
-    // ============================================================
     let predicate = '';
     let certTitle = '';
     let starSymbol = '';
@@ -706,26 +745,23 @@ function showResult() {
         message = 'Perlu belajar ulang. Klik "Kembali ke Materi" untuk membaca lagi.';
     }
 
-    // Tampilkan statistik skipped
     const skippedTotal = state.answers.filter(a => a.skipped).length;
     const statMessage = skippedTotal > 0 ? ` (${skippedTotal} soal dilewati)` : '';
     resultSub.textContent = `Nilai: ${state.score}/${total} (${pct}%)${statMessage}`;
 
-    // Review answers dengan details/summary (default tertutup)
     let reviewHTML = '';
     state.answers.forEach((ans, idx) => {
         const isCorrect = ans.isCorrect;
         const selectedText = ans.selected >= 0 ? ans.question.shuffledOptions[ans.selected] : '(Skipped)';
         const correctText = ans.question.options[ans.correct];
-        const cls = isCorrect ? 'correct' : 'wrong';
         const statusText = isCorrect ? '✅ Benar' : ans.skipped ? '⏭️ Skipped' : '❌ Salah';
         reviewHTML += `
-            <div class="review-item ${cls}">
+            <div class="review-item">
                 <div class="q">${idx+1}. ${ans.question.q}</div>
                 <div class="ans">
                     Jawaban: <span class="${isCorrect ? 'right' : 'wrong'}">${selectedText}</span>
                     ${!isCorrect && !ans.skipped ? `→ Benar: <span class="right">${correctText}</span>` : ''}
-                    ${ans.skipped ? '→ Soal dilewati (akan muncul lagi di akhir)' : ''}
+                    ${ans.skipped ? '→ Soal dilewati' : ''}
                     <span style="color:#8899bb;font-size:12px;margin-left:8px;">${statusText}</span>
                 </div>
                 <div class="ex">${ans.question.explanation || ''}</div>
@@ -733,7 +769,6 @@ function showResult() {
         `;
     });
 
-    // Certificate preview
     const date = new Date().toLocaleDateString('id-ID', {
         day: 'numeric',
         month: 'long',
@@ -743,9 +778,6 @@ function showResult() {
     const boardData = getChapterData(state.currentGrade, state.currentChapter);
     const chapterTitle = boardData ? boardData.title : state.quizData?.title || 'Chapter';
 
-    // ============================================================
-    // WARNA SERTIFIKAT (INLINE STYLE AGAR PRINT BERWARNA)
-    // ============================================================
     let borderColor, borderWidth, innerBorder, titleColor, subtitleColor, dividerColor;
     let scoreBg, scoreTextColor, scoreLabelColor, predicateColor, noteColor;
 
@@ -787,28 +819,19 @@ function showResult() {
         noteColor = '#4a5b7a';
     }
 
-    // ============================================================
-    // GENERATE SERTIFIKAT DENGAN INLINE STYLE
-    // ============================================================
     const certHTML = `
         <div class="certificate-preview" style="border: ${borderWidth} solid ${borderColor}; background: #ffffff; max-width: 700px; margin: 0 auto; padding: 0; border-radius: 4px; color: #0d1a2d; font-family: 'Inter', serif; position: relative; box-shadow: 0 8px 30px rgba(0,0,0,0.15);">
             <div class="cert-inner" style="padding: 28px 32px; position: relative; ${innerBorder !== 'none' ? 'border: ' + innerBorder + ';' : ''}">
-                
-                <!-- HEADER: ENGWARD (biru) + LAB (emas) -->
                 <div class="cert-header" style="text-align: center; padding: 4px 0 2px;">
                     <div class="cert-title" style="font-size: 26px; font-weight: 900; letter-spacing: 4px; color: ${titleColor};">
                         ENGWARD <span style="color: #e8a838;">LAB</span>
                     </div>
                     <div class="cert-subtitle" style="font-size: 14px; font-weight: 600; letter-spacing: 2px; margin-top: 2px; color: ${subtitleColor};">${certTitle}</div>
                 </div>
-
-                <!-- 2 GARIS SOLID PANJANG -->
                 <div style="text-align: center; padding: 6px 0 8px;">
                     <hr style="border: none; border-top: 2px solid ${dividerColor}; width: 80%; margin: 0 auto 4px auto;">
                     <hr style="border: none; border-top: 2px solid ${dividerColor}; width: 80%; margin: 0 auto;">
                 </div>
-
-                <!-- BODY -->
                 <div class="cert-body" style="padding: 4px 0;">
                     <div class="cert-row" style="display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #e8e8e0; font-size: 14px;">
                         <span class="cert-label" style="color: #4a5b7a; font-weight: 500;">Name</span>
@@ -826,21 +849,15 @@ function showResult() {
                         <span class="cert-label" style="color: #4a5b7a; font-weight: 500;">Date</span>
                         <span class="cert-value" style="font-weight: 600; color: #0d1a2d;">${date}</span>
                     </div>
-                    
-                    <!-- SCORE -->
                     <div class="cert-score" style="border-radius: 8px; padding: 12px 16px; margin: 10px 0; text-align: center; background: ${scoreBg}; border: 1px solid ${scoreBg === '#e8a838' ? '#d4952e' : '#1a2a44'};">
                         <div class="cert-score-number" style="font-size: 32px; font-weight: 900; color: ${scoreTextColor};">${starSymbol}${state.score} / ${total}</div>
                         <div class="cert-score-label" style="font-size: 13px; color: ${scoreLabelColor};">${pct}% correct</div>
                     </div>
-                    
-                    <!-- NOTE + PREDIKAT (di bawah score, tanpa garis) -->
                     <div style="text-align: center; padding: 2px 0 4px 0;">
                         <div style="font-size: 11px; font-weight: 600; color: ${noteColor}; letter-spacing: 1px; text-transform: uppercase;">Note</div>
                         <div class="cert-predicate" style="font-size: 18px; font-weight: 700; color: ${predicateColor};">${predicate}</div>
                     </div>
                 </div>
-
-                <!-- FOOTER -->
                 <div class="cert-footer" style="text-align: center; border-top: 1px solid #e8e8e0; padding-top: 10px; margin-top: 6px; font-size: 11px; color: #6a7b9a;">
                     &copy; 2026 <strong style="color: #0d1a2d;">Engward Lab</strong> — Created by Ahmad Zaman Huri
                 </div>
@@ -848,7 +865,6 @@ function showResult() {
         </div>
     `;
 
-    // Set judul dokumen untuk print
     document.title = `Sertifikat_${state.playerName}_${chapterTitle}`;
 
     resultBox.innerHTML = `
@@ -888,7 +904,6 @@ function showResult() {
         showHome();
     });
 
-    // Kembalikan title setelah print
     window.addEventListener('afterprint', () => {
         document.title = 'Engward Lab - English Learning';
     });
@@ -897,7 +912,7 @@ function showResult() {
 }
 
 // ============================================================
-// KEYBOARD SHORTCUTS (Escape untuk modal)
+// KEYBOARD SHORTCUTS
 // ============================================================
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && modalOverlay.classList.contains('active')) {
