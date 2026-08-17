@@ -1,5 +1,5 @@
 // ============================================================
-// ENGWARD LAB — MAIN JS (FINAL REVISI)
+// ENGWARD LAB — MAIN JS (FINAL REVISI DENGAN PERBAIKAN)
 // ============================================================
 
 // ============================================================
@@ -23,7 +23,9 @@ let state = {
     originalQuestions: [],
     currentQuestionIndex: 0,
     isResultShown: false,
-    quizCompleted: false
+    quizCompleted: false,
+    isProcessing: false, // Untuk prevent double click
+    skippedCount: 0
 };
 
 // ============================================================
@@ -71,6 +73,47 @@ const modalCancel = $('#modalCancel');
 const modalConfirm = $('#modalConfirm');
 
 // ============================================================
+// ERROR HANDLING
+// ============================================================
+function showErrorMessage(message, container) {
+    const div = document.createElement('div');
+    div.style.cssText = `
+        background: rgba(220, 53, 69, 0.12);
+        border: 1px solid rgba(220, 53, 69, 0.3);
+        border-radius: 12px;
+        padding: 30px 20px;
+        text-align: center;
+        color: #ff6b7a;
+        margin: 10px 0;
+    `;
+    div.innerHTML = `
+        <div style="font-size: 40px; margin-bottom: 8px;">⚠️</div>
+        <div style="font-size: 16px; font-weight: 600;">${message}</div>
+        <div style="font-size: 13px; margin-top: 6px; color: #8899bb;">Silakan kembali ke halaman utama</div>
+    `;
+    if (container) {
+        container.innerHTML = '';
+        container.appendChild(div);
+    }
+    return div;
+}
+
+// ============================================================
+// LOADING STATE
+// ============================================================
+function showLoading(container) {
+    if (!container) return;
+    container.innerHTML = `
+        <div class="loading-container">
+            <div class="spinner-wrapper">
+                <div class="loading-spinner"></div>
+            </div>
+            <div style="font-size:14px;color:#8899bb;">Memuat data...</div>
+        </div>
+    `;
+}
+
+// ============================================================
 // NAVIGATION HELPERS
 // ============================================================
 function showPage(page) {
@@ -84,32 +127,48 @@ function showHome() {
 }
 
 function getChapterData(grade, chapterId) {
-    const gradeData = boardsData[grade];
-    if (!gradeData) return null;
-    return gradeData.chapters.find(ch => ch.id === chapterId) || null;
+    try {
+        const gradeData = boardsData[grade];
+        if (!gradeData) return null;
+        return gradeData.chapters.find(ch => ch.id === chapterId) || null;
+    } catch (e) {
+        console.error('Error getting chapter data:', e);
+        return null;
+    }
 }
 
 function getQuizData(grade, chapterId) {
-    const gradeData = quizzesData[grade];
-    if (!gradeData) return null;
-    return gradeData.chapters.find(ch => ch.id === chapterId) || null;
+    try {
+        const gradeData = quizzesData[grade];
+        if (!gradeData) return null;
+        return gradeData.chapters.find(ch => ch.id === chapterId) || null;
+    } catch (e) {
+        console.error('Error getting quiz data:', e);
+        return null;
+    }
 }
 
 function getAllChapters(grade) {
-    const gradeData = boardsData[grade];
-    if (!gradeData) return [];
-    return gradeData.chapters;
+    try {
+        const gradeData = boardsData[grade];
+        if (!gradeData) return [];
+        return gradeData.chapters;
+    } catch (e) {
+        console.error('Error getting all chapters:', e);
+        return [];
+    }
 }
 
 // ============================================================
 // SHUFFLE (Fisher-Yates)
 // ============================================================
 function shuffleArray(arr) {
-    for (let i = arr.length - 1; i > 0; i--) {
+    const newArr = [...arr];
+    for (let i = newArr.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
-        [arr[i], arr[j]] = [arr[j], arr[i]];
+        [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
     }
-    return arr;
+    return newArr;
 }
 
 // ============================================================
@@ -158,6 +217,10 @@ function renderHome() {
         const available = chapters.length > 0;
         const card = document.createElement('div');
         card.className = 'grade-card';
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
+        card.setAttribute('aria-label', `${g.label} - ${g.desc}${available ? '' : ' - Coming Soon'}`);
+        
         card.innerHTML = `
             <span class="badge ${available ? 'available' : ''}">${available ? 'Available' : 'Coming Soon'}</span>
             <div class="number">${g.key.replace('grade', '')}</div>
@@ -165,10 +228,18 @@ function renderHome() {
             <div class="desc">${g.desc}</div>
             <div class="arrow ${available ? '' : 'arrow-muted'}">${available ? 'Explore →' : 'In Development'}</div>
         `;
+        
         if (available) {
             card.addEventListener('click', () => showChapters(g.key));
+            card.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    showChapters(g.key);
+                }
+            });
         } else {
             card.style.cursor = 'default';
+            card.setAttribute('aria-disabled', 'true');
         }
         gradeGrid.appendChild(card);
     });
@@ -193,31 +264,49 @@ function showChapters(grade) {
     chaptersSub.textContent = 'Select a chapter to start learning.';
     showPage(pageChapters);
 
-    chapterList.innerHTML = '';
-    chapters.forEach((ch, idx) => {
-        const item = document.createElement('div');
-        item.className = 'chapter-item';
-        item.innerHTML = `
-            <div class="info">
-                <div class="title">${idx + 1}. ${ch.title}</div>
-                <div class="sub">${ch.subtitle}</div>
-            </div>
-            <div class="actions">
-                <button class="btn btn-secondary btn-sm" data-action="board" data-id="${ch.id}">Materi</button>
-                <button class="btn btn-primary btn-sm" data-action="quiz" data-id="${ch.id}">Quiz</button>
-            </div>
-        `;
-        item.querySelector('[data-action="board"]').addEventListener('click', () => {
-            state.currentChapter = ch.id;
-            state.currentSlide = 0;
-            showBoard();
+    // Show loading
+    showLoading(chapterList);
+
+    // Simulate loading (or just render)
+    setTimeout(() => {
+        chapterList.innerHTML = '';
+        
+        if (!chapters || chapters.length === 0) {
+            showErrorMessage('Belum ada materi untuk grade ini.', chapterList);
+            return;
+        }
+
+        chapters.forEach((ch, idx) => {
+            const item = document.createElement('div');
+            item.className = 'chapter-item';
+            item.innerHTML = `
+                <div class="info">
+                    <div class="title">${idx + 1}. ${ch.title}</div>
+                    <div class="sub">${ch.subtitle}</div>
+                </div>
+                <div class="actions">
+                    <button class="btn btn-secondary btn-sm" data-action="board" data-id="${ch.id}" aria-label="Lihat materi ${ch.title}">Materi</button>
+                    <button class="btn btn-primary btn-sm" data-action="quiz" data-id="${ch.id}" aria-label="Mulai quiz ${ch.title}">Quiz</button>
+                </div>
+            `;
+            
+            const boardBtn = item.querySelector('[data-action="board"]');
+            const quizBtn = item.querySelector('[data-action="quiz"]');
+            
+            boardBtn.addEventListener('click', () => {
+                state.currentChapter = ch.id;
+                state.currentSlide = 0;
+                showBoard();
+            });
+            
+            quizBtn.addEventListener('click', () => {
+                state.currentChapter = ch.id;
+                showRegister();
+            });
+            
+            chapterList.appendChild(item);
         });
-        item.querySelector('[data-action="quiz"]').addEventListener('click', () => {
-            state.currentChapter = ch.id;
-            showRegister();
-        });
-        chapterList.appendChild(item);
-    });
+    }, 200);
 
     document.getElementById('backHomeBtn').addEventListener('click', () => {
         showHome();
@@ -229,7 +318,15 @@ function showChapters(grade) {
 // ============================================================
 function showBoard() {
     const data = getChapterData(state.currentGrade, state.currentChapter);
-    if (!data) return;
+    
+    if (!data) {
+        boardSlides.innerHTML = '';
+        showErrorMessage('Materi tidak ditemukan untuk chapter ini.', boardSlides);
+        boardTitle.textContent = 'Error';
+        boardSub.textContent = 'Materi tidak tersedia';
+        showPage(pageBoard);
+        return;
+    }
 
     state.boardData = data;
     boardTitle.textContent = data.title;
@@ -250,7 +347,11 @@ function showBoard() {
 
 function renderBoardSlides() {
     const data = state.boardData;
-    if (!data || !data.slides) return;
+    if (!data || !data.slides || data.slides.length === 0) {
+        boardSlides.innerHTML = '';
+        showErrorMessage('Materi kosong untuk chapter ini.', boardSlides);
+        return;
+    }
 
     boardSlides.innerHTML = '';
     data.slides.forEach((slide, idx) => {
@@ -269,6 +370,8 @@ function renderBoardSlides() {
         const dot = document.createElement('button');
         dot.className = `board-dot ${idx === 0 ? 'active' : ''}`;
         dot.dataset.index = idx;
+        dot.setAttribute('role', 'button');
+        dot.setAttribute('aria-label', `Go to slide ${idx + 1}`);
         dot.addEventListener('click', () => goToSlide(idx));
         boardDots.appendChild(dot);
     });
@@ -343,8 +446,13 @@ function showRegister() {
 // ============================================================
 function startQuiz() {
     const data = getQuizData(state.currentGrade, state.currentChapter);
+    
     if (!data || !data.questions || data.questions.length === 0) {
-        alert('Quiz data not found for this chapter.');
+        quizBox.innerHTML = '';
+        showErrorMessage('Quiz belum tersedia untuk chapter ini.', quizBox);
+        quizTitle.textContent = 'Quiz Tidak Tersedia';
+        quizSub.textContent = 'Mohon maaf, quiz untuk chapter ini belum tersedia.';
+        showPage(pageQuiz);
         return;
     }
 
@@ -356,6 +464,8 @@ function startQuiz() {
     state.quizCompleted = false;
     state.isResultShown = false;
     state.quizIndex = 0;
+    state.isProcessing = false;
+    state.skippedCount = 0;
 
     // Acak soal
     state.originalQuestions = shuffleArray([...data.questions]);
@@ -363,7 +473,8 @@ function startQuiz() {
         ...q,
         originalIndex: idx,
         shuffledOptions: shuffleArray([...q.options]),
-        answered: false
+        answered: false,
+        skipped: false
     }));
 
     quizTitle.textContent = data.title;
@@ -393,8 +504,12 @@ function renderQuestion() {
     // Cari index jawaban benar pada pilihan yang sudah diacak
     const correctIndex = q.shuffledOptions.indexOf(q.options[q.correct]);
 
+    // Tampilkan indikator jika soal ini sebelumnya di-skip
+    const skipIndicator = q.skipped ? 
+        `<span style="color:#ff6b7a;font-size:12px;background:rgba(220,53,69,0.15);padding:2px 12px;border-radius:4px;margin-left:10px;">⏭️ Dilewati</span>` : '';
+
     let optionsHTML = q.shuffledOptions.map((opt, idx) => `
-        <button class="option-btn" data-idx="${idx}" data-correct="${idx === correctIndex}">
+        <button class="option-btn" data-idx="${idx}" data-correct="${idx === correctIndex}" role="radio" aria-checked="false">
             ${opt}
         </button>
     `).join('');
@@ -406,7 +521,10 @@ function renderQuestion() {
         <div class="progress-bar">
             <div class="fill" style="width:${progress}%;"></div>
         </div>
-        <div class="question-text">${q.q}</div>
+        <div class="question-text">
+            ${q.q}
+            ${skipIndicator}
+        </div>
         <div class="options-grid" id="optionsGrid">
             ${optionsHTML}
         </div>
@@ -419,18 +537,34 @@ function renderQuestion() {
     // Event untuk option buttons
     document.querySelectorAll('.option-btn').forEach(btn => {
         btn.addEventListener('click', function() {
-            if (state.isAnswered) return;
+            if (state.isAnswered || state.isProcessing) return;
             const selectedIdx = parseInt(this.dataset.idx);
             const isCorrect = this.dataset.correct === 'true';
             handleAnswer(selectedIdx, isCorrect, q);
+        });
+        
+        // Keyboard accessibility
+        btn.addEventListener('keydown', function(e) {
+            if (e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault();
+                if (!state.isAnswered && !state.isProcessing) {
+                    const selectedIdx = parseInt(this.dataset.idx);
+                    const isCorrect = this.dataset.correct === 'true';
+                    handleAnswer(selectedIdx, isCorrect, q);
+                }
+            }
         });
     });
 
     // Event untuk Skip
     document.getElementById('skipBtn').addEventListener('click', function() {
-        if (state.isAnswered) return;
+        if (state.isAnswered || state.isProcessing) return;
+        
+        // Tandai sebagai skipped dan jawab otomatis salah
         q.answered = true;
         q.skipped = true;
+        state.skippedCount++;
+        
         state.answers.push({
             question: q,
             selected: -1,
@@ -438,7 +572,16 @@ function renderQuestion() {
             isCorrect: false,
             skipped: true
         });
-        state.questionQueue.push({ ...q, answered: false, skipped: false });
+        
+        // Taruh di akhir queue untuk dikerjakan ulang
+        const newQ = { 
+            ...q, 
+            answered: false, 
+            skipped: true,
+            shuffledOptions: shuffleArray([...q.options])
+        };
+        state.questionQueue.push(newQ);
+        
         renderQuestion();
     });
 
@@ -449,7 +592,8 @@ function renderQuestion() {
 }
 
 function handleAnswer(selectedIdx, isCorrect, q) {
-    if (state.isAnswered) return;
+    if (state.isAnswered || state.isProcessing) return;
+    state.isProcessing = true;
     state.isAnswered = true;
 
     q.answered = true;
@@ -471,13 +615,17 @@ function handleAnswer(selectedIdx, isCorrect, q) {
     const btns = document.querySelectorAll('.option-btn');
     btns.forEach((btn, idx) => {
         btn.classList.add('disabled');
+        btn.setAttribute('aria-disabled', 'true');
         if (idx === selectedIdx) {
             btn.classList.add('selected');
+            btn.setAttribute('aria-checked', 'true');
         }
     });
 
     // Sembunyikan skip, tampilkan next
-    document.getElementById('skipBtn').style.display = 'none';
+    const skipBtn = document.getElementById('skipBtn');
+    if (skipBtn) skipBtn.style.display = 'none';
+    
     const nextBtn = document.getElementById('nextBtn');
     nextBtn.style.display = 'inline-flex';
     
@@ -491,9 +639,15 @@ function handleAnswer(selectedIdx, isCorrect, q) {
     } else {
         nextBtn.textContent = 'Next →';
         nextBtn.onclick = () => {
+            state.isProcessing = false;
             renderQuestion();
         };
     }
+    
+    // Unlock after animation
+    setTimeout(() => {
+        state.isProcessing = false;
+    }, 400);
 }
 
 // ============================================================
@@ -552,7 +706,10 @@ function showResult() {
         message = 'Perlu belajar ulang. Klik "Kembali ke Materi" untuk membaca lagi.';
     }
 
-    resultSub.textContent = `Nilai: ${state.score}/${total} (${pct}%)`;
+    // Tampilkan statistik skipped
+    const skippedTotal = state.answers.filter(a => a.skipped).length;
+    const statMessage = skippedTotal > 0 ? ` (${skippedTotal} soal dilewati)` : '';
+    resultSub.textContent = `Nilai: ${state.score}/${total} (${pct}%)${statMessage}`;
 
     // Review answers dengan details/summary (default tertutup)
     let reviewHTML = '';
@@ -561,14 +718,14 @@ function showResult() {
         const selectedText = ans.selected >= 0 ? ans.question.shuffledOptions[ans.selected] : '(Skipped)';
         const correctText = ans.question.options[ans.correct];
         const cls = isCorrect ? 'correct' : 'wrong';
-        const statusText = isCorrect ? 'Benar' : ans.skipped ? 'Skipped' : 'Salah';
+        const statusText = isCorrect ? '✅ Benar' : ans.skipped ? '⏭️ Skipped' : '❌ Salah';
         reviewHTML += `
             <div class="review-item ${cls}">
                 <div class="q">${idx+1}. ${ans.question.q}</div>
                 <div class="ans">
                     Jawaban: <span class="${isCorrect ? 'right' : 'wrong'}">${selectedText}</span>
                     ${!isCorrect && !ans.skipped ? `→ Benar: <span class="right">${correctText}</span>` : ''}
-                    ${ans.skipped ? '→ Soal dilewati' : ''}
+                    ${ans.skipped ? '→ Soal dilewati (akan muncul lagi di akhir)' : ''}
                     <span style="color:#8899bb;font-size:12px;margin-left:8px;">${statusText}</span>
                 </div>
                 <div class="ex">${ans.question.explanation || ''}</div>
@@ -593,7 +750,6 @@ function showResult() {
     let scoreBg, scoreTextColor, scoreLabelColor, predicateColor, noteColor;
 
     if (pct === 100) {
-        // SEMPURNA
         borderColor = '#e8a838';
         borderWidth = '4px';
         innerBorder = '2px solid #e8a838';
@@ -606,7 +762,6 @@ function showResult() {
         predicateColor = '#e8a838';
         noteColor = '#4a5b7a';
     } else if (pct >= 80) {
-        // HAMPIR BISA
         borderColor = '#e8a838';
         borderWidth = '2px';
         innerBorder = 'none';
@@ -619,7 +774,6 @@ function showResult() {
         predicateColor = '#e8a838';
         noteColor = '#4a5b7a';
     } else {
-        // PERLU BELAJAR LAGI
         borderColor = '#0d1a2d';
         borderWidth = '2px';
         innerBorder = 'none';
@@ -694,11 +848,13 @@ function showResult() {
         </div>
     `;
 
-    // ⭐ PERUBAHAN: Sertifikat langsung dimasukkan tanpa wrapper
+    // Set judul dokumen untuk print
+    document.title = `Sertifikat_${state.playerName}_${chapterTitle}`;
+
     resultBox.innerHTML = `
         <div class="result-summary">
             <div class="score-big">${state.score} / ${total}</div>
-            <div class="score-label">${pct}% correct</div>
+            <div class="score-label">${pct}% correct${skippedTotal > 0 ? ` (${skippedTotal} skipped)` : ''}</div>
             <div class="message">${message}</div>
         </div>
         ${certHTML}
@@ -732,8 +888,22 @@ function showResult() {
         showHome();
     });
 
+    // Kembalikan title setelah print
+    window.addEventListener('afterprint', () => {
+        document.title = 'Engward Lab - English Learning';
+    });
+
     showPage(pageResult);
 }
+
+// ============================================================
+// KEYBOARD SHORTCUTS (Escape untuk modal)
+// ============================================================
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modalOverlay.classList.contains('active')) {
+        hideModal();
+    }
+});
 
 // ============================================================
 // INIT
