@@ -1126,3 +1126,383 @@ body {
         display: none !important;
     }
 }
+/* ============================================================
+   ADDITIONS FOR MOBILE RESPONSIVENESS & LOADING STATE
+   ============================================================ */
+
+/* ----- LOADING STATE ----- */
+.loading-spinner {
+    display: inline-block;
+    width: 30px;
+    height: 30px;
+    border: 3px solid rgba(232, 168, 56, 0.15);
+    border-radius: 50%;
+    border-top: 3px solid #e8a838;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.loading-container {
+    text-align: center;
+    padding: 50px 20px;
+    color: #8899bb;
+}
+
+.loading-container .spinner-wrapper {
+    margin: 0 auto 16px;
+}
+
+/* ----- MOBILE RESPONSIVENESS ----- */
+@media (max-width: 768px) {
+    /* Header */
+    .header-inner {
+        padding: 10px 16px;
+    }
+    
+    .logo-text {
+        font-size: 17px;
+    }
+    
+    .logo-icon {
+        width: 34px;
+        height: 34px;
+        font-size: 13px;
+    }
+    
+    .header-sub {
+        font-size: 10px;
+    }
+    
+    .header-right {
+        font-size: 10px;
+    }
+    
+    /* Container */
+    .container {
+        padding: 16px 14px 24px;
+    }
+    
+    /* Hero */
+    .hero-title {
+        font-size: 24px;
+    }
+    
+    .hero-desc {
+        font-size: 14px;
+    }
+    
+    /* Grade Grid */
+    .grade-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+    }
+    
+    .grade-card {
+        padding: 16px 12px 14px;
+    }
+    
+    .grade-card .number {
+        font-size: 28px;
+    }
+    
+    .grade-card .label {
+        font-size: 14px;
+    }
+    
+    .grade-card .desc {
+        font-size: 11px;
+    }
+    
+    .grade-card .badge {
+        font-size: 8px;
+        padding: 1px 8px;
+        top: 8px;
+        right: 8px;
+    }
+    
+    /* Page Header */
+    .page-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+    
+    .page-title {
+        font-size: 20px;
+    }
+    
+    .page-sub {
+        font-size: 13px;
+    }
+    
+    /* Chapter List */
+    .chapter-item {
+        padding: 14px 16px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+    
+    .chapter-item .info .title {
+        font-size: 14px;
+    }
+    
+    .chapter-item .info .sub {
+        font-size: 11px;
+    }
+    
+    .chapter-item .actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+    
+    .chapter-item .actions .btn {
+        font-size: 13px;
+        padding: 10px 12px;
+        min-height: 44px;
+        justify-content: center;
+        width: 100%;
+    }
+    
+    /* Board */
+    .board-container {
+        padding: 16px 14px;
+    }
+    
+    .board-slide h3 {
+        font-size: 17px;
+    }
+    
+    .board-slide .slide-content {
+        font-size: 13px;
+    }
+    
+    .board-slide .slide-content .grid-3 {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+    
+    .board-slide .slide-content .grid-3 .item .big {
+        font-size: 20px;
+    }
+    
+    .board-nav {
+        gap: 10px;
+        margin: 12px 0 8px;
+    }
+    
+    .btn-nav {
+        width: 36px;
+        height: 36px;
+        font-size: 16px;
+    }
+    
+    .board-dot {
+        width: 8px;
+        height: 8px;
+    }
+    
+    .board-dot.active {
+        width: 22px;
+    }
+    
+    /* Register */
+    .register-box {
+        padding: 20px 16px;
+    }
+    
+    .register-form input {
+        padding: 12px 14px;
+        font-size: 15px;
+    }
+    
+    /* QUIZ - KRITIS! */
+    .quiz-box {
+        padding: 16px 14px;
+    }
+    
+    .question-text {
+        font-size: 15px;
+    }
+    
+    .options-grid {
+        grid-template-columns: 1fr !important;
+        gap: 8px;
+    }
+    
+    .option-btn {
+        padding: 14px 16px;
+        font-size: 14px;
+        min-height: 48px;
+        border-radius: 8px;
+    }
+    
+    .quiz-progress .q-counter {
+        font-size: 13px;
+    }
+    
+    .quiz-footer {
+        flex-direction: column;
+        gap: 8px;
+    }
+    
+    .quiz-footer .btn {
+        width: 100%;
+        justify-content: center;
+        min-height: 44px;
+    }
+    
+    /* Result */
+    .result-box {
+        padding: 16px 14px;
+    }
+    
+    .result-summary .score-big {
+        font-size: 36px;
+    }
+    
+    .result-summary .message {
+        font-size: 14px;
+    }
+    
+    .result-answers details {
+        padding: 6px 12px;
+    }
+    
+    .result-answers details summary {
+        font-size: 13px;
+    }
+    
+    .result-answers .review-item .q {
+        font-size: 13px;
+    }
+    
+    .result-answers .review-item .ans {
+        font-size: 12px;
+    }
+    
+    .result-actions {
+        flex-direction: column;
+        gap: 8px;
+    }
+    
+    .result-actions .btn {
+        width: 100%;
+        justify-content: center;
+        min-height: 44px;
+    }
+    
+    /* SERTIFIKAT */
+    .certificate-preview .cert-inner {
+        padding: 20px 16px !important;
+    }
+    
+    .certificate-preview .cert-title {
+        font-size: 20px !important;
+        letter-spacing: 2px !important;
+    }
+    
+    .certificate-preview .cert-subtitle {
+        font-size: 12px !important;
+    }
+    
+    .certificate-preview .cert-row {
+        font-size: 12px !important;
+        padding: 4px 0 !important;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+    
+    .certificate-preview .cert-score-number {
+        font-size: 26px !important;
+    }
+    
+    .certificate-preview .cert-score-label {
+        font-size: 12px !important;
+    }
+    
+    .certificate-preview .cert-predicate {
+        font-size: 16px !important;
+    }
+    
+    .certificate-preview .cert-footer {
+        font-size: 10px !important;
+        padding-top: 8px !important;
+        margin-top: 4px !important;
+    }
+    
+    .certificate-preview hr {
+        width: 90% !important;
+    }
+}
+
+/* ----- TABLET (Medium screens) ----- */
+@media (min-width: 769px) and (max-width: 1024px) {
+    .grade-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+    }
+    
+    .options-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+    
+    .chapter-item .actions {
+        display: flex;
+        gap: 8px;
+    }
+}
+
+/* ----- SMALL PHONES ----- */
+@media (max-width: 400px) {
+    .grade-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+    
+    .grade-card {
+        padding: 12px 8px 10px;
+    }
+    
+    .grade-card .number {
+        font-size: 22px;
+    }
+    
+    .grade-card .label {
+        font-size: 12px;
+    }
+    
+    .grade-card .desc {
+        font-size: 10px;
+    }
+    
+    .logo-text {
+        font-size: 14px;
+    }
+    
+    .logo-icon {
+        width: 28px;
+        height: 28px;
+        font-size: 11px;
+    }
+    
+    .header-right {
+        display: none;
+    }
+    
+    .hero-title {
+        font-size: 20px;
+    }
+    
+    .certificate-preview .cert-inner {
+        padding: 14px 10px !important;
+    }
+    
+    .certificate-preview .cert-title {
+        font-size: 16px !important;
+    }
+}
